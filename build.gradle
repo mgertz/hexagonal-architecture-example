@@ -1,0 +1,95 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.5'
+	id 'io.spring.dependency-management' version '1.1.7'
+	id 'org.openapi.generator' version '7.11.0'
+}
+
+group = 'dk.sdu.dao'
+version = '0.0.1-SNAPSHOT'
+description = 'Demo project for Spring Boot'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-amqp'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.kafka:spring-kafka'
+
+	// OpenAPI/Swagger dependencies
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
+	implementation 'io.swagger.core.v3:swagger-annotations:2.2.25'
+	implementation 'org.openapitools:jackson-databind-nullable:0.2.6'
+
+	// Jakarta validation
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	compileOnly 'org.projectlombok:lombok'
+	runtimeOnly 'org.postgresql:postgresql'
+	annotationProcessor 'org.projectlombok:lombok'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.amqp:spring-rabbit-test'
+	testImplementation 'org.springframework.kafka:spring-kafka-test'
+	testImplementation 'com.h2database:h2'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+openApiGenerate {
+	if(new File("$projectDir/src/main/resources/openapi/spec.yaml").exists()) {
+		generatorName = 'spring'
+		inputSpec = layout.projectDirectory.file('src/main/resources/openapi/spec.yaml').asFile.absolutePath
+		outputDir = layout.buildDirectory.dir('generated').get().asFile.absolutePath
+		apiPackage = 'dk.sdu.dao.example.inbound.rest'
+		modelPackage = 'dk.sdu.dao.example.inbound.rest.dto'
+		configOptions = [
+				dateLibrary: "java8",				// Brug moderne Java 21 dato/tid
+				useJakartaEe: "true",				// Brug Jakarta EE i stedet for Java EE
+				useTags: "true",					// Grupper API'er baseret på tags
+				delegatePattern: "true",			// Brug delegation i stedet for direkte implementering
+				useBeanValidation: "true",			// Aktiver `@Valid` i DTO'er
+				serializableModel: "true",			// Gør DTO'er `Serializable`
+				apiNameSuffix: "Api",				// Suffix for API-klasser
+				generateApiDocumentation: "true",	// Generer API-dokumentation
+		]
+		globalProperties = [
+				models: "",							// Genererer alle modeller
+				apis: "",							// Genererer alle API'er
+				supportingFiles: "ApiUtil.java"		// Sikrer nødvendige hjælpefiler
+		]
+		// Use fully qualified mapping for date-time to LocalDateTime
+		typeMappings = ['string+date-time': 'LocalDateTime']
+		importMappings = ['LocalDateTime': 'java.time.LocalDateTime']
+		// Prevent the generator from creating a DTO for java.time.LocalDateTime
+		languageSpecificPrimitives = ['java.time.LocalDateTime']
+
+	}
+}
+
+sourceSets {
+	main {
+		java {
+			srcDir layout.buildDirectory.dir('generated/src/main/java').get().asFile
+		}
+	}
+}
+
+compileJava.dependsOn tasks.openApiGenerate
